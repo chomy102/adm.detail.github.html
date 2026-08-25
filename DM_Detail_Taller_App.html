@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DM Detail - Gestión de Taller Mecánico</title>
+  <!-- Tailwind CSS & Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <!-- html2pdf.js for client-side PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .badge-ingresado { background-color: #e2e8f0; color: #334155; }
+    .badge-diagnostico { background-color: #fef3c7; color: #92400e; }
+    .badge-reparacion { background-color: #dbeafe; color: #1e40af; }
+    .badge-control { background-color: #f3e8ff; color: #6b21a8; }
+    .badge-listo { background-color: #dcfce7; color: #166534; }
+    .badge-entregado { background-color: #cbd5e1; color: #475569; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Header / Navigation -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center space-x-3">
+          <div class="bg-blue-600 p-2 rounded-lg text-white font-bold text-xl flex items-center justify-center w-10 h-10 shadow-lg">
+            <i class="fa-solid fa-wrench"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-white">DM DETAIL</h1>
+            <p class="text-xs text-blue-400 font-medium">Gestión Integral de Taller</p>
+          </div>
+        </div>
+
+        <nav class="hidden md:flex space-x-1">
+          <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn px-4 py-2 rounded-md text-sm font-medium bg-blue-600 text-white transition">
+            <i class="fa-solid fa-gauge mr-2"></i>Panel & Proceso
+          </button>
+          <button onclick="switchTab('ordenes')" id="nav-ordenes" class="nav-btn px-4 py-2 rounded-md text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition">
+            <i class="fa-solid fa-file-invoice mr-2"></i>Órdenes de Trabajo
+          </button>
+          <button onclick="switchTab('vehiculos')" id="nav-vehiculos" class="nav-btn px-4 py-2 rounded-md text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition">
+            <i class="fa-solid fa-car mr-2"></i>Vehículos
+          </button>
+          <button onclick="switchTab('clientes')" id="nav-clientes" class="nav-btn px-4 py-2 rounded-md text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition">
+            <i class="fa-solid fa-users mr-2"></i>Clientes
+          </button>
+        </nav>
+
+        <div>
+          <button onclick="openModalOrden()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-md flex items-center transition">
+            <i class="fa-solid fa-plus mr-2"></i>Nueva Orden
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
+
+    <!-- TAB 1: DASHBOARD / KANBAN DE PROCESOS -->
+    <section id="tab-dashboard" class="tab-content space-y-6">
+      <!-- Metricas del Taller -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Autos en Taller</p>
+            <h3 id="stat-activos" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+          </div>
+          <div class="p-3 bg-blue-50 text-blue-600 rounded-lg"><i class="fa-solid fa-car-side text-2xl"></i></div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">En Reparación</p>
+            <h3 id="stat-reparacion" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+          </div>
+          <div class="p-3 bg-amber-50 text-amber-600 rounded-lg"><i class="fa-solid fa-screwdriver-wrench text-2xl"></i></div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Listos para Entrega</p>
+            <h3 id="stat-listos" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+          </div>
+          <div class="p-3 bg-emerald-50 text-emerald-600 rounded-lg"><i class="fa-solid fa-circle-check text-2xl"></i></div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Facturación Est. ($)</p>
+            <h3 id="stat-monto" class="text-2xl font-bold text-slate-900 mt-1">$0</h3>
+          </div>
+          <div class="p-3 bg-purple-50 text-purple-600 rounded-lg"><i class="fa-solid fa-sack-dollar text-2xl"></i></div>
+        </div>
+      </div>
+
+      <!-- Tablero Kanban de Seguimiento de Proceso -->
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center">
+            <i class="fa-solid fa-list-check text-blue-600 mr-2"></i>Proceso de Trabajo por Vehículo
+          </h2>
+          <span class="text-xs bg-slate-200 text-slate-700 font-medium px-2.5 py-1 rounded-full">Actualización en tiempo real</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 overflow-x-auto pb-4">
+          <!-- Columna Ingresado -->
+          <div class="bg-slate-200/60 p-3 rounded-xl min-w-[220px]">
+            <div class="flex justify-between items-center mb-3 px-1">
+              <span class="font-bold text-sm text-slate-700 uppercase flex items-center"><i class="fa-solid fa-right-to-bracket text-slate-500 mr-1.5"></i>1. Ingresado</span>
+              <span id="count-Ingresado" class="text-xs bg-slate-300 font-bold px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="kanban-Ingresado" class="space-y-3 min-h-[150px]"></div>
+          </div>
+
+          <!-- Columna Diagnóstico -->
+          <div class="bg-amber-100/50 p-3 rounded-xl min-w-[220px]">
+            <div class="flex justify-between items-center mb-3 px-1">
+              <span class="font-bold text-sm text-amber-800 uppercase flex items-center"><i class="fa-solid fa-stethoscope text-amber-600 mr-1.5"></i>2. Diagnóstico</span>
+              <span id="count-Diagnóstico" class="text-xs bg-amber-200 font-bold text-amber-900 px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="kanban-Diagnóstico" class="space-y-3 min-h-[150px]"></div>
+          </div>
+
+          <!-- Columna Reparación -->
+          <div class="bg-blue-100/50 p-3 rounded-xl min-w-[220px]">
+            <div class="flex justify-between items-center mb-3 px-1">
+              <span class="font-bold text-sm text-blue-800 uppercase flex items-center"><i class="fa-solid fa-gears text-blue-600 mr-1.5"></i>3. En Reparación</span>
+              <span id="count-En Reparación" class="text-xs bg-blue-200 font-bold text-blue-900 px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="kanban-En Reparación" class="space-y-3 min-h-[150px]"></div>
+          </div>
+
+          <!-- Columna Control Calidad -->
+          <div class="bg-purple-100/50 p-3 rounded-xl min-w-[220px]">
+            <div class="flex justify-between items-center mb-3 px-1">
+              <span class="font-bold text-sm text-purple-800 uppercase flex items-center"><i class="fa-solid fa-clipboard-check text-purple-600 mr-1.5"></i>4. Control / PR</span>
+              <span id="count-Control de Calidad" class="text-xs bg-purple-200 font-bold text-purple-900 px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="kanban-Control de Calidad" class="space-y-3 min-h-[150px]"></div>
+          </div>
+
+          <!-- Columna Listo -->
+          <div class="bg-emerald-100/50 p-3 rounded-xl min-w-[220px]">
+            <div class="flex justify-between items-center mb-3 px-1">
+              <span class="font-bold text-sm text-emerald-800 uppercase flex items-center"><i class="fa-solid fa-flag-checkered text-emerald-600 mr-1.5"></i>5. Listo para Entrega</span>
+              <span id="count-Listo para Entrega" class="text-xs bg-emerald-200 font-bold text-emerald-900 px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="kanban-Listo para Entrega" class="space-y-3 min-h-[150px]"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ÓRDENES DE TRABAJO (TABLA COMPLETA CON PDF) -->
+    <section id="tab-ordenes" class="tab-content hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Historial de Órdenes de Trabajo</h2>
+            <p class="text-sm text-slate-500">Administra todas las órdenes de trabajo y descarga tus archivos PDF.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <input type="text" id="search-ordenes" oninput="renderOrdenesTable()" placeholder="Buscar por patente, cliente o folio..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button onclick="openModalOrden()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap hover:bg-blue-700 transition">
+              <i class="fa-solid fa-plus mr-1"></i> Nueva Orden
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                <th class="p-3">Folio</th>
+                <th class="p-3">Fecha</th>
+                <th class="p-3">Cliente</th>
+                <th class="p-3">Vehículo</th>
+                <th class="p-3">Servicio / Falla</th>
+                <th class="p-3">Estado</th>
+                <th class="p-3">Total</th>
+                <th class="p-3 text-right">Acciones / Descarga PDF</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-ordenes-body" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: VEHÍCULOS -->
+    <section id="tab-vehiculos" class="tab-content hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-center mb-6">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Vehículos Registrados</h2>
+            <p class="text-sm text-slate-500">Base de datos de autos atendidos en el taller DM Detail.</p>
+          </div>
+          <button onclick="openModalVehiculo()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition">
+            <i class="fa-solid fa-car-side mr-1"></i> Registrar Vehículo
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                <th class="p-3">Patente</th>
+                <th class="p-3">Marca y Modelo</th>
+                <th class="p-3">Año</th>
+                <th class="p-3">Color</th>
+                <th class="p-3">Kilometraje</th>
+                <th class="p-3">Propietario</th>
+                <th class="p-3 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-vehiculos-body" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CLIENTES -->
+    <section id="tab-clientes" class="tab-content hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex justify-between items-center mb-6">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Directorio de Clientes</h2>
+            <p class="text-sm text-slate-500">Gestión de contactos de propietarios.</p>
+          </div>
+          <button onclick="openModalCliente()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition">
+            <i class="fa-solid fa-user-plus mr-1"></i> Registrar Cliente
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                <th class="p-3">Nombre</th>
+                <th class="p-3">RUT / Identificación</th>
+                <th class="p-3">Teléfono</th>
+                <th class="p-3">Correo Electrónico</th>
+                <th class="p-3">Dirección</th>
+                <th class="p-3 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-clientes-body" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: NUEVA / EDITAR ORDEN DE TRABAJO -->
+  <div id="modal-orden" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="p-6 border-b border-slate-200 flex justify-between items-center bg-slate-900 text-white rounded-t-2xl">
+        <h3 class="font-bold text-lg" id="modal-orden-title">Crear Orden de Trabajo</h3>
+        <button onclick="closeModalOrden()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <form id="form-orden" onsubmit="guardarOrden(event)" class="p-6 space-y-4">
+        <input type="hidden" id="orden-id">
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Vehículo (Patente)</label>
+            <select id="orden-vehiculo" required class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Fecha de Ingreso</label>
+            <input type="date" id="orden-fecha" required class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Estado de Avance</label>
+            <select id="orden-estado" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+              <option value="Ingresado">1. Ingresado</option>
+              <option value="Diagnóstico">2. Diagnóstico</option>
+              <option value="En Reparación">3. En Reparación</option>
+              <option value="Control de Calidad">4. Control de Calidad</option>
+              <option value="Listo para Entrega">5. Listo para Entrega</option>
+              <option value="Entregado">6. Entregado / Finalizado</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mecanico / Técnico Asignado</label>
+            <input type="text" id="orden-mecanico" placeholder="Ej: Marcos Silva" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Motivo de Ingreso / Fallas Reportadas</label>
+          <textarea id="orden-motivo" required rows="2" placeholder="Ej: Ruido al frenar, cambio de aceite y detalle de pintura..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Diagnóstico & Trabajos Realizados</label>
+          <textarea id="orden-trabajo" rows="3" placeholder="Detalle técnico de la reparación o repuestos cambiados..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Presupuesto / Total Estimado ($)</label>
+            <input type="number" id="orden-precio" min="0" placeholder="Ej: 120000" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Fecha Estimada Entrega</label>
+            <input type="date" id="orden-entrega" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-slate-200">
+          <button type="button" onclick="closeModalOrden()" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 shadow-md">Guardar Orden</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR VEHICULO -->
+  <div id="modal-vehiculo" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl">
+      <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-900 text-white rounded-t-2xl">
+        <h3 class="font-bold text-lg">Registrar Vehículo</h3>
+        <button onclick="closeModalVehiculo()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <form id="form-vehiculo" onsubmit="guardarVehiculo(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Propietario / Cliente</label>
+          <select id="vehiculo-cliente" required class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Patente</label>
+            <input type="text" id="vehiculo-patente" required placeholder="Ej: BB-CC-12" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm uppercase font-bold focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Marca</label>
+            <input type="text" id="vehiculo-marca" required placeholder="Ej: Toyota" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Modelo</label>
+            <input type="text" id="vehiculo-modelo" required placeholder="Ej: RAV4" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Año</label>
+            <input type="number" id="vehiculo-ano" placeholder="2021" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Km</label>
+            <input type="number" id="vehiculo-km" placeholder="65000" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeModalVehiculo()" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">Guardar Vehículo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR CLIENTE -->
+  <div id="modal-cliente" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl">
+      <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-900 text-white rounded-t-2xl">
+        <h3 class="font-bold text-lg">Registrar Nuevo Cliente</h3>
+        <button onclick="closeModalCliente()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <form id="form-cliente" onsubmit="guardarCliente(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Completo</label>
+          <input type="text" id="cliente-nombre" required placeholder="Ej: Carlos Mendoza" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">RUT / DNI</label>
+            <input type="text" id="cliente-rut" placeholder="Ej: 15.432.890-K" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Teléfono</label>
+            <input type="text" id="cliente-telefono" required placeholder="+56 9 8765 4321" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Correo Electrónico</label>
+          <input type="email" id="cliente-correo" placeholder="carlos@example.com" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Dirección</label>
+          <input type="text" id="cliente-direccion" placeholder="Av. Italia 450, Providencia" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="flex justify-end gap-3 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeModalCliente()" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">Guardar Cliente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PLANTILLA INVISIBLE PARA FORMATO DE IMPRESIÓN / DESCARGA PDF DE ORDEN DE TRABAJO -->
+  <div class="hidden">
+    <div id="pdf-printable" style="width: 750px; padding: 25px; background: #ffffff; font-family: Arial, sans-serif; color: #1e293b;">
+      
+      <!-- Encabezado PDF -->
+      <div style="display: flex; justify-content: space-between; align-items: border-bottom; border-bottom: 3px solid #2563eb; padding-bottom: 15px; margin-bottom: 20px;">
+        <div>
+          <h1 style="margin: 0; color: #0f172a; font-size: 26px; font-weight: bold;">🔧 DM DETAIL</h1>
+          <p style="margin: 3px 0 0 0; color: #2563eb; font-size: 13px; font-weight: bold;">SERVICIOS AUTOMOTRICES & DETAILING</p>
+          <p style="margin: 2px 0 0 0; color: #64748b; font-size: 11px;">Especialistas en Mecánica General y Estética</p>
+        </div>
+        <div style="text-align: right;">
+          <h2 style="margin: 0; color: #1e293b; font-size: 18px; font-weight: bold;">ORDEN DE TRABAJO</h2>
+          <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: bold; color: #2563eb;" id="pdf-folio">OT-000000</p>
+          <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b;">Fecha Ingreso: <span id="pdf-fecha">--</span></p>
+        </div>
+      </div>
+
+      <!-- Fichas Cliente y Vehiculo -->
+      <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+        <div style="flex: 1; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px;">
+          <h3 style="margin: 0 0 8px 0; font-size: 12px; color: #2563eb; font-weight: bold; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">DATOS DEL CLIENTE</h3>
+          <p style="margin: 4px 0; font-size: 11px;"><strong>Nombre:</strong> <span id="pdf-cliente-nombre">--</span></p>
+          <p style="margin: 4px 0; font-size: 11px;"><strong>RUT:</strong> <span id="pdf-cliente-rut">--</span></p>
+          <p style="margin: 4px 0; font-size: 11px;"><strong>Teléfono:</strong> <span id="pdf-cliente-telefono">--</span></p>
+          <p style="margin: 4px 0; font-size: 11px;"><strong>Correo:</strong> <span id="pdf-cliente-correo">--</span></p>
+        </div>
+
+        <div style="flex: 1; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px;">
+          <h3 style="margin: 0 0 8px 0; font-size: 12px; color: #2563eb; font-weight: bold; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px;">DATOS DEL VEHÍCULO</h3>
+          <p style="margin: 4px 0; font-size: 11px;"><strong>Patente:</strong> <span id="pdf-vehiculo-patente" style="background:#e2e8f0; padding:1px 5px; border-radius:3px; font-weight:bold;">--</span></p>
+          <p style="margin: 4px 0; font-size: 11px;"><strong>Marca/Modelo:</strong> <span id="pdf-vehiculo-modelo">--</span></p>
+          <p style="margin: 4px 0; font-size: 11px;"><strong>Año:</strong> <span id="pdf-vehiculo-ano">--</span> | <strong>Km:</strong> <span id="pdf-vehiculo-km">--</span></p>
+          <p style="margin: 4px 0; font-size: 11px;"><strong>Técnico Asignado:</strong> <span id="pdf-mecanico">--</span></p>
+        </div>
+      </div>
+
+      <!-- Detalle Servicio -->
+      <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 15px;">
+        <h3 style="margin: 0 0 6px 0; font-size: 12px; color: #2563eb; font-weight: bold;">MOTIVO DE INGRESO / REQUERIMIENTO</h3>
+        <div id="pdf-motivo" style="background: #ffffff; border: 1px solid #e2e8f0; padding: 8px; border-radius: 4px; font-size: 11px; min-height: 40px; white-space: pre-line;"></div>
+      </div>
+
+      <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 15px;">
+        <h3 style="margin: 0 0 6px 0; font-size: 12px; color: #2563eb; font-weight: bold;">DIAGNÓSTICO Y TRABAJOS REALIZADOS</h3>
+        <div id="pdf-trabajo" style="background: #ffffff; border: 1px solid #e2e8f0; padding: 8px; border-radius: 4px; font-size: 11px; min-height: 60px; white-space: pre-line;"></div>
+      </div>
+
+      <!-- Total & Estado -->
+      <div style="display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: white; border-radius: 6px; padding: 12px 18px; margin-top: 15px;">
+        <div>
+          <span style="font-size: 11px; color: #94a3b8; display: block;">ESTADO ACTUAL</span>
+          <span id="pdf-estado" style="font-size: 13px; font-weight: bold; color: #38bdf8;">--</span>
+        </div>
+        <div style="text-align: right;">
+          <span style="font-size: 11px; color: #94a3b8; display: block;">PRESUPUESTO ESTIMADO TOTAL</span>
+          <span id="pdf-precio" style="font-size: 20px; font-weight: bold; color: #4ade80;">$0</span>
+        </div>
+      </div>
+
+      <!-- Firmas -->
+      <div style="margin-top: 55px; display: flex; justify-content: space-between; text-align: center;">
+        <div style="width: 40%; border-top: 1px solid #94a3b8; padding-top: 5px; font-size: 10px; color: #64748b;">
+          Firma Conforme Cliente
+        </div>
+        <div style="width: 40%; border-top: 1px solid #94a3b8; padding-top: 5px; font-size: 10px; color: #64748b;">
+          Firma / Timbre Taller DM Detail
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // BASE DE DATOS LOCAL Y SEED INICIAL
+    const DB_KEY = 'dmdetail_app_db_v1';
+    let db = JSON.parse(localStorage.getItem(DB_KEY)) || {
+      clientes: [
+        { id: 'c1', nombre: 'Gonzalo Morales', rut: '16.890.123-4', telefono: '+56 9 9123 4567', correo: 'g.morales@gmail.com', direccion: 'Las Condes 890, Santiago' },
+        { id: 'c2', nombre: 'María José Rojas', rut: '18.456.111-K', telefono: '+56 9 8877 6655', correo: 'mjrojas@empresa.cl', direccion: 'Providencia 1200' }
+      ],
+      vehiculos: [
+        { id: 'v1', clienteId: 'c1', patente: 'KPRT-88', marca: 'Subaru', modelo: 'WRX', ano: '2021', km: '38000' },
+        { id: 'v2', clienteId: 'c2', patente: 'HH-BB-45', marca: 'Mazda', modelo: 'CX-5', ano: '2020', km: '52000' }
+      ],
+      ordenes: [
+        { id: 'o1', folio: 'OT-1001', vehiculoId: 'v1', fecha: '2026-08-20', estado: 'En Reparación', mecanico: 'Álvaro S.', motivo: 'Mantenimiento de 40k, cambio de pastillas de freno y detailing de pintura.', trabajo: 'Pastillas delanteras cerámicas instaladas. Tratamiento cerámico en carrocería en proceso.', precio: 240000, entrega: '2026-08-25' },
+        { id: 'o2', folio: 'OT-1002', vehiculoId: 'v2', fecha: '2026-08-22', estado: 'Diagnóstico', mecanico: 'Marcos P.', motivo: 'Luz Check Engine encendida y leve tironeo en 2da marcha.', trabajo: 'Escaner automotriz arroja código P0300 (Fallo de encendido en cilindro multi). Se revisarán bujías y bobinas.', precio: 85000, entrega: '2026-08-26' }
+      ]
+    };
+
+    function saveDB() {
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      renderApp();
+    }
+
+    // NAVEGACIÓN ENTRE PESTAÑAS
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-blue-600', 'text-white');
+        btn.classList.add('text-slate-300');
+      });
+
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+      const activeBtn = document.getElementById('nav-' + tabName);
+      if(activeBtn) {
+        activeBtn.classList.add('bg-blue-600', 'text-white');
+        activeBtn.classList.remove('text-slate-300');
+      }
+    }
+
+    // HELPERS
+    function getVehiculo(id) { return db.vehiculos.find(v => v.id === id); }
+    function getCliente(id) { return db.clientes.find(c => c.id === id); }
+    function formatMoney(num) { return Number(num || 0).toLocaleString('es-CL'); }
+
+    // RENDER DE APLICACIÓN
+    function renderApp() {
+      renderKanban();
+      renderOrdenesTable();
+      renderVehiculosTable();
+      renderClientesTable();
+      updateSelects();
+      updateStats();
+    }
+
+    function updateStats() {
+      const activas = db.ordenes.filter(o => o.estado !== 'Entregado');
+      document.getElementById('stat-activos').innerText = activas.length;
+      document.getElementById('stat-reparacion').innerText = db.ordenes.filter(o => o.estado === 'En Reparación').length;
+      document.getElementById('stat-listos').innerText = db.ordenes.filter(o => o.estado === 'Listo para Entrega').length;
+      
+      const montoTotal = activas.reduce((acc, curr) => acc + (Number(curr.precio) || 0), 0);
+      document.getElementById('stat-monto').innerText = '$' + formatMoney(montoTotal);
+    }
+
+    // RENDER KANBAN DE PROCESOS
+    function renderKanban() {
+      const estados = ['Ingresado', 'Diagnóstico', 'En Reparación', 'Control de Calidad', 'Listo para Entrega'];
+      
+      estados.forEach(est => {
+        const container = document.getElementById('kanban-' + est);
+        const countSpan = document.getElementById('count-' + est);
+        if(!container) return;
+
+        const ordenesFiltradas = db.ordenes.filter(o => o.estado === est);
+        countSpan.innerText = ordenesFiltradas.length;
+
+        if(ordenesFiltradas.length === 0) {
+          container.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs italic border border-dashed border-slate-300 rounded-lg">Sin vehículos</div>`;
+          return;
+        }
+
+        container.innerHTML = ordenesFiltradas.map(ord => {
+          const v = getVehiculo(ord.vehiculoId);
+          const c = v ? getCliente(v.clienteId) : null;
+          return `
+            <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition space-y-2">
+              <div class="flex justify-between items-start">
+                <span class="font-extrabold text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-300">${v ? v.patente : 'N/A'}</span>
+                <span class="text-xs text-blue-600 font-bold">${ord.folio}</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-700">${v ? v.marca + ' ' + v.modelo : 'Vehículo Desconocido'}</p>
+              <p class="text-xs text-slate-500 line-clamp-2">${ord.motivo}</p>
+              
+              <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span><i class="fa-solid fa-user text-slate-400 mr-1"></i>${c ? c.nombre.split(' ')[0] : 'N/A'}</span>
+                <span class="font-bold text-slate-800">$${formatMoney(ord.precio)}</span>
+              </div>
+
+              <!-- Cambiar etapa rápido -->
+              <div class="pt-2 flex justify-between items-center gap-1">
+                <button onclick="descargarPDF('${ord.id}')" class="text-xs bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2 py-1 rounded font-medium border border-emerald-200 flex items-center gap-1">
+                  <i class="fa-solid fa-file-pdf"></i> PDF
+                </button>
+                <button onclick="editarOrden('${ord.id}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded font-medium">
+                  Editar
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      });
+    }
+
+    // RENDER TABLA ÓRDENES
+    function renderOrdenesTable() {
+      const q = (document.getElementById('search-ordenes')?.value || '').toLowerCase();
+      const body = document.getElementById('tabla-ordenes-body');
+      
+      const filtradas = db.ordenes.filter(o => {
+        const v = getVehiculo(o.vehiculoId);
+        const c = v ? getCliente(v.clienteId) : null;
+        return (o.folio.toLowerCase().includes(q) ||
+                (v && v.patente.toLowerCase().includes(q)) ||
+                (c && c.nombre.toLowerCase().includes(q)));
+      });
+
+      if(filtradas.length === 0) {
+        body.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-400">No se encontraron órdenes de trabajo.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = filtradas.map(o => {
+        const v = getVehiculo(o.vehiculoId);
+        const c = v ? getCliente(v.clienteId) : null;
+        
+        let badgeClass = 'bg-slate-100 text-slate-800';
+        if(o.estado === 'En Reparación') badgeClass = 'bg-blue-100 text-blue-800 font-bold';
+        if(o.estado === 'Diagnóstico') badgeClass = 'bg-amber-100 text-amber-800 font-bold';
+        if(o.estado === 'Listo para Entrega') badgeClass = 'bg-emerald-100 text-emerald-800 font-bold';
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-bold text-blue-600">${o.folio}</td>
+            <td class="p-3 text-xs text-slate-600">${o.fecha}</td>
+            <td class="p-3 font-medium text-slate-800">${c ? c.nombre : 'N/A'}</td>
+            <td class="p-3">
+              <span class="font-bold text-slate-900">${v ? v.patente : 'N/A'}</span>
+              <span class="block text-xs text-slate-500">${v ? v.marca + ' ' + v.modelo : ''}</span>
+            </td>
+            <td class="p-3 text-xs text-slate-600 max-w-xs truncate">${o.motivo}</td>
+            <td class="p-3"><span class="px-2.5 py-1 rounded-full text-xs ${badgeClass}">${o.estado}</span></td>
+            <td class="p-3 font-bold text-slate-900">$${formatMoney(o.precio)}</td>
+            <td class="p-3 text-right space-x-1">
+              <button onclick="descargarPDF('${o.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-2.5 py-1.5 rounded-lg shadow-sm font-semibold transition">
+                <i class="fa-solid fa-file-pdf mr-1"></i> Descargar PDF
+              </button>
+              <button onclick="editarOrden('${o.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs px-2 py-1.5 rounded-lg transition">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button onclick="eliminarOrden('${o.id}')" class="bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs px-2 py-1.5 rounded-lg transition">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // RENDER VEHICULOS Y CLIENTES
+    function renderVehiculosTable() {
+      const body = document.getElementById('tabla-vehiculos-body');
+      if(db.vehiculos.length === 0) {
+        body.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400">Sin vehículos en el sistema.</td></tr>`;
+        return;
+      }
+      body.innerHTML = db.vehiculos.map(v => {
+        const c = getCliente(v.clienteId);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-extrabold text-slate-900">${v.patente}</td>
+            <td class="p-3 font-medium text-slate-800">${v.marca} ${v.modelo}</td>
+            <td class="p-3 text-slate-600">${v.ano || 'N/A'}</td>
+            <td class="p-3 text-slate-600">${v.color || 'N/A'}</td>
+            <td class="p-3 text-slate-600">${v.km ? formatMoney(v.km) + ' km' : 'N/A'}</td>
+            <td class="p-3 text-slate-800 font-medium">${c ? c.nombre : 'N/A'}</td>
+            <td class="p-3 text-right">
+              <button onclick="eliminarVehiculo('${v.id}')" class="text-rose-600 hover:text-rose-800 text-xs font-semibold"><i class="fa-solid fa-trash"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderClientesTable() {
+      const body = document.getElementById('tabla-clientes-body');
+      if(db.clientes.length === 0) {
+        body.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400">Sin clientes registrados.</td></tr>`;
+        return;
+      }
+      body.innerHTML = db.clientes.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 font-bold text-slate-900">${c.nombre}</td>
+          <td class="p-3 text-slate-600">${c.rut || 'N/A'}</td>
+          <td class="p-3 text-slate-600">${c.telefono}</td>
+          <td class="p-3 text-slate-600">${c.correo || 'N/A'}</td>
+          <td class="p-3 text-slate-600">${c.direccion || 'N/A'}</td>
+          <td class="p-3 text-right">
+            <button onclick="eliminarCliente('${c.id}')" class="text-rose-600 hover:text-rose-800 text-xs font-semibold"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updateSelects() {
+      const selVeh = document.getElementById('orden-vehiculo');
+      selVeh.innerHTML = db.vehiculos.map(v => {
+        const c = getCliente(v.clienteId);
+        return `<option value="${v.id}">${v.patente} - ${v.marca} ${v.modelo} (${c ? c.nombre : 'S/I'})</option>`;
+      }).join('');
+
+      const selCli = document.getElementById('vehiculo-cliente');
+      selCli.innerHTML = db.clientes.map(c => `<option value="${c.id}">${c.nombre} (${c.rut || 'Sin RUT'})</option>`).join('');
+    }
+
+    // MODALES & HANDLERS
+    function openModalOrden() {
+      if(db.vehiculos.length === 0) {
+        alert('Debes registrar al menos un cliente y un vehículo antes de crear una Orden de Trabajo.');
+        openModalVehiculo();
+        return;
+      }
+      document.getElementById('form-orden').reset();
+      document.getElementById('orden-id').value = '';
+      document.getElementById('orden-fecha').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('modal-orden-title').innerText = 'Crear Orden de Trabajo';
+      document.getElementById('modal-orden').classList.remove('hidden');
+    }
+    function closeModalOrden() { document.getElementById('modal-orden').classList.add('hidden'); }
+
+    function openModalVehiculo() {
+      if(db.clientes.length === 0) {
+        alert('Por favor registra primero a un Cliente.');
+        openModalCliente();
+        return;
+      }
+      document.getElementById('form-vehiculo').reset();
+      document.getElementById('modal-vehiculo').classList.remove('hidden');
+    }
+    function closeModalVehiculo() { document.getElementById('modal-vehiculo').classList.add('hidden'); }
+
+    function openModalCliente() {
+      document.getElementById('form-cliente').reset();
+      document.getElementById('modal-cliente').classList.remove('hidden');
+    }
+    function closeModalCliente() { document.getElementById('modal-cliente').classList.add('hidden'); }
+
+    // GUARDAR ENTIDADES
+    function guardarOrden(e) {
+      e.preventDefault();
+      const id = document.getElementById('orden-id').value;
+      const folio = id ? (db.ordenes.find(o=>o.id===id)?.folio) : 'OT-' + (1001 + db.ordenes.length);
+
+      const nuevaOrden = {
+        id: id || 'o_' + Date.now(),
+        folio: folio,
+        vehiculoId: document.getElementById('orden-vehiculo').value,
+        fecha: document.getElementById('orden-fecha').value,
+        estado: document.getElementById('orden-estado').value,
+        mecanico: document.getElementById('orden-mecanico').value,
+        motivo: document.getElementById('orden-motivo').value,
+        trabajo: document.getElementById('orden-trabajo').value,
+        precio: Number(document.getElementById('orden-precio').value || 0),
+        entrega: document.getElementById('orden-entrega').value
+      };
+
+      if(id) {
+        const index = db.ordenes.findIndex(o => o.id === id);
+        if(index !== -1) db.ordenes[index] = nuevaOrden;
+      } else {
+        db.ordenes.push(nuevaOrden);
+      }
+
+      saveDB();
+      closeModalOrden();
+    }
+
+    function editarOrden(id) {
+      const o = db.ordenes.find(x => x.id === id);
+      if(!o) return;
+      document.getElementById('orden-id').value = o.id;
+      document.getElementById('orden-vehiculo').value = o.vehiculoId;
+      document.getElementById('orden-fecha').value = o.fecha;
+      document.getElementById('orden-estado').value = o.estado;
+      document.getElementById('orden-mecanico').value = o.mecanico || '';
+      document.getElementById('orden-motivo').value = o.motivo;
+      document.getElementById('orden-trabajo').value = o.trabajo || '';
+      document.getElementById('orden-precio').value = o.precio || 0;
+      document.getElementById('orden-entrega').value = o.entrega || '';
+
+      document.getElementById('modal-orden-title').innerText = 'Editar Orden: ' + o.folio;
+      document.getElementById('modal-orden').classList.remove('hidden');
+    }
+
+    function eliminarOrden(id) {
+      if(confirm('¿Eliminar esta orden de trabajo?')) {
+        db.ordenes = db.ordenes.filter(o => o.id !== id);
+        saveDB();
+      }
+    }
+
+    function guardarVehiculo(e) {
+      e.preventDefault();
+      const nuevoVeh = {
+        id: 'v_' + Date.now(),
+        clienteId: document.getElementById('vehiculo-cliente').value,
+        patente: document.getElementById('vehiculo-patente').value.toUpperCase(),
+        marca: document.getElementById('vehiculo-marca').value,
+        modelo: document.getElementById('vehiculo-modelo').value,
+        ano: document.getElementById('vehiculo-ano').value,
+        km: document.getElementById('vehiculo-km').value
+      };
+      db.vehiculos.push(nuevoVeh);
+      saveDB();
+      closeModalVehiculo();
+    }
+
+    function eliminarVehiculo(id) {
+      if(confirm('¿Eliminar vehículo?')) {
+        db.vehiculos = db.vehiculos.filter(v => v.id !== id);
+        saveDB();
+      }
+    }
+
+    function guardarCliente(e) {
+      e.preventDefault();
+      const nuevoCli = {
+        id: 'c_' + Date.now(),
+        nombre: document.getElementById('cliente-nombre').value,
+        rut: document.getElementById('cliente-rut').value,
+        telefono: document.getElementById('cliente-telefono').value,
+        correo: document.getElementById('cliente-correo').value,
+        direccion: document.getElementById('cliente-direccion').value
+      };
+      db.clientes.push(nuevoCli);
+      saveDB();
+      closeModalCliente();
+    }
+
+    function eliminarCliente(id) {
+      if(confirm('¿Eliminar cliente?')) {
+        db.clientes = db.clientes.filter(c => c.id !== id);
+        saveDB();
+      }
+    }
+
+    // GENERAR Y DESCARGAR PDF
+    function descargarPDF(ordenId) {
+      const ord = db.ordenes.find(o => o.id === ordenId);
+      if(!ord) return;
+      const veh = getVehiculo(ord.vehiculoId);
+      const cli = veh ? getCliente(veh.clienteId) : null;
+
+      // Inyectar valores en la plantilla PDF
+      document.getElementById('pdf-folio').innerText = ord.folio;
+      document.getElementById('pdf-fecha').innerText = ord.fecha;
+      document.getElementById('pdf-cliente-nombre').innerText = cli ? cli.nombre : 'N/A';
+      document.getElementById('pdf-cliente-rut').innerText = cli ? cli.rut || 'N/A' : 'N/A';
+      document.getElementById('pdf-cliente-telefono').innerText = cli ? cli.telefono : 'N/A';
+      document.getElementById('pdf-cliente-correo').innerText = cli ? cli.correo || 'N/A' : 'N/A';
+
+      document.getElementById('pdf-vehiculo-patente').innerText = veh ? veh.patente : 'N/A';
+      document.getElementById('pdf-vehiculo-modelo').innerText = veh ? (veh.marca + ' ' + veh.modelo) : 'N/A';
+      document.getElementById('pdf-vehiculo-ano').innerText = veh ? (veh.ano || 'S/I') : 'S/I';
+      document.getElementById('pdf-vehiculo-km').innerText = veh ? (formatMoney(veh.km) + ' km') : 'S/I';
+      document.getElementById('pdf-mecanico').innerText = ord.mecanico || 'Por asignar';
+
+      document.getElementById('pdf-motivo').innerText = ord.motivo || 'Sin requerimientos registrados.';
+      document.getElementById('pdf-trabajo').innerText = ord.trabajo || 'Sin diagnósticos registrados.';
+      document.getElementById('pdf-estado').innerText = ord.estado;
+      document.getElementById('pdf-precio').innerText = '$' + formatMoney(ord.precio);
+
+      const element = document.getElementById('pdf-printable');
+
+      const opt = {
+        margin:       10,
+        filename:     `Orden_${ord.folio}_${veh ? veh.patente : 'DM_Detail'}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2 },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      html2pdf().set(opt).from(element).save();
+    }
+
+    // Inicializar al cargar
+    document.addEventListener('DOMContentLoaded', () => {
+      renderApp();
+    });
+  </script>
+</body>
+</html>
